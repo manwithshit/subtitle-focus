@@ -337,6 +337,29 @@ class SubtitleFocusTest(unittest.TestCase):
         finally:
             focus.DEFAULT_PERSONAL_GLOSSARY = original_default
 
+    def test_plan_preserves_spacing_after_punctuation(self):
+        self.source_srt.write_text(
+            "1\n00:00:00,100 --> 00:00:01,700\nHello,\nworld!  再见。明天见\n",
+            encoding="utf-8",
+        )
+        lock = self.work / "test-lock.json"
+        plan = self.work / "plan.json"
+        focus.command_lock(
+            namespace(srt=str(self.source_srt), output=str(lock), confirmed=False, test_only=True)
+        )
+        focus.command_plan(
+            namespace(srt=str(self.source_srt), lock=str(lock), output=str(plan), max_chars=16.0)
+        )
+        segments = focus.load_json(plan)["segments"]
+        self.assertEqual([s["text"] for s in segments], ["Hello, world! 再见。明天见"])
+        self.assertEqual((segments[0]["start_ms"], segments[0]["end_ms"]), (100, 1700))
+
+    def test_clause_space_counts_towards_width_only_when_joined(self):
+        text = "Go, now."
+        self.assertEqual(focus.split_caption(text, focus.text_units(text)), [text])
+        self.assertEqual(focus.split_caption(text, focus.text_units("Go,now.")), ["Go,", "now."])
+        self.assertEqual(focus.split_caption("版本 2.1，继续。", 16.0), ["版本 2.1，继续。"])
+
     def test_correction_preserves_multiline_text_and_repeated_spaces(self):
         source = self.work / "multiline.srt"
         source.write_text(
