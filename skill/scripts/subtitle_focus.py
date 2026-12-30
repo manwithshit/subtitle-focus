@@ -274,25 +274,21 @@ def split_piece(text: str, max_units: float) -> list[str]:
 
 
 def split_caption(text: str, max_units: float) -> list[str]:
-    clauses = [m.group(0).strip() for m in CLAUSE_RE.finditer(text) if m.group(0).strip()]
-    if not clauses:
-        clauses = [text]
     result: list[str] = []
     pending = ""
-    for clause in clauses:
-        candidate = f"{pending}{clause}" if pending else clause
-        if text_units(candidate) <= max_units:
-            pending = candidate
-            continue
-        if pending:
-            result.append(pending)
+    for match in CLAUSE_RE.finditer(text.strip()):
+        # Keep the separator after punctuation only when the next clause fits
+        # on the same card. It then counts towards the displayed width.
+        clause = match.group(0)
+        if pending and text_units((pending + clause).rstrip()) > max_units:
+            result.append(pending.rstrip())
             pending = ""
-        if text_units(clause) <= max_units:
-            pending = clause
+        if text_units(clause.rstrip()) <= max_units:
+            pending += clause
         else:
             result.extend(split_piece(clause, max_units))
     if pending:
-        result.append(pending)
+        result.append(pending.rstrip())
     return result or [text]
 
 
